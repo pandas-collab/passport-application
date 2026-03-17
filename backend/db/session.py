@@ -1,14 +1,11 @@
-from sqlalchemy import create_engine
-from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
-from sqlalchemy.orm import sessionmaker
-from backend.core.config import settings
-import asyncpg
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+import os
 
-engine = create_async_engine(settings.database_url)
-async_session = sessionmaker(
-    engine, class_=AsyncSession, expire_on_commit=False
-)
+DATABASE_URL = os.getenv("DATABASE_URL", "postgresql+asyncpg://user:pass@localhost/passport_db")
 
-async def get_db() -> AsyncSession:
-    async with async_session() as session:
+engine = create_async_engine(DATABASE_URL, echo=True)
+AsyncSessionLocal = async_sessionmaker(engine, expire_on_commit=False)
+
+async def get_db():
+    async with AsyncSessionLocal() as session:
         yield session

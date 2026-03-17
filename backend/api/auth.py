@@ -1,27 +1,41 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
-from pydantic import BaseModel
-from backend.db.session import get_db
-from backend.db.models import User
-from backend.core.security import get_password_hash, verify_password
+from pydantic import BaseModel, EmailStr
+from ..core.user_service import UserService
+from ..db.session import get_db
 
-router = APIRouter()
+router = APIRouter(prefix="/api", tags=["auth"])
 
 class RegisterRequest(BaseModel):
     username: str
-    email: str
+    email: EmailStr
     password: str
 
 class LoginRequest(BaseModel):
     identifier: str
     password: str
 
+class ResetPasswordRequest(BaseModel):
+    email: EmailStr
+    new_password: str
+
 @router.post("/register")
-async def register(req: RegisterRequest, db: AsyncSession = Depends(get_db)):
-    # Business logic will be implemented by Master Agent
-    return {"id": 1, "username": req.username, "email": req.email}
+async def register(request: RegisterRequest, db: AsyncSession = Depends(get_db)):
+    user = await UserService.register(db, request.username, request.email, request.password)
+    if not user:
+        raise HTTPException(status_code=400, detail="Username or email already registered")
+    return {"id": user.id, "username": user.username, "email": user.email}
 
 @router.post("/login")
-async def login(req: LoginRequest, db: AsyncSession = Depends(get_db)):
-    # Business logic will be implemented by Master Agent
-    return {"access_token": "token", "token_type": "bearer", "id": 1, "username": req.identifier}
+async def login(request: LoginRequest, db: AsyncSession = Depends(get_db)):
+    result = await UserService.login(db, request.identifier, request.password)
+    if not result:
+        raise HTTPException(status_code=400, detail="Invalid credentials")
+    return result
+
+@router.post("/reset-password")
+async def reset_password(request: ResetPasswordRequest, db: AsyncSession = Depends(get_db)):
+    success = await UserService.reset_password(db, request.email, request.new_password)
+    if not success:
+        raise HTTPException(status_code=400, detail="User not found")
+    return {"message": "Password reset successful"}
