@@ -2,11 +2,12 @@ from pydantic import BaseSettings
 from typing import Optional
 
 class Settings(BaseSettings):
-    database_url: str = "postgresql+asyncpg://user:pass@localhost/passport_db"
-    secret_key: str = "dev-secret-change-in-production"
-    algorithm: str = "HS256"
-    access_token_expire_minutes: int = 30
-    aws_region: str = "us-east-1"
+    SECRET_KEY: str = "your-secret-key-change-in-production"
+    ALGORITHM: str = "HS256"
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
+    
+    # Database
+    DATABASE_URL: Optional[str] = "postgresql+asyncpg://user:pass@localhost/passport_booking"
     
     class Config:
         env_file = ".env"
