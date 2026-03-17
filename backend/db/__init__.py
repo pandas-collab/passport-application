@@ -1,1 +1,1 @@
-# empty for package
+# Database module initialization
