@@ -1,42 +1,14 @@
-from typing import Optional
-from pydantic import PostgresDsn, Field, BaseModel
-from pydantic_settings import BaseSettings, SettingsConfigDict
-from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker, AsyncAttrs
-from sqlalchemy.orm import DeclarativeBase
+import os
+from pydantic import BaseSettings
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(
-        env_file=".env",
-        env_file_encoding="utf-8",
-        extra="ignore",
-    )
-    
-    postgres_user: str = Field(...)
-    postgres_password: str = Field(...)
-    postgres_host: str = Field("localhost")
-    postgres_port: int = Field(5432)
-    postgres_db: str = Field("passport_booking")
-    
-    @property
-    def sqlalchemy_database_uri(self) -> PostgresDsn:
-        return PostgresDsn.build(
-            scheme="postgresql+asyncpg",
-            username=self.postgres_user,
-            password=self.postgres_password,
-            host=self.postgres_host,
-            port=self.postgres_port,
-            path=self.postgres_db,
-        )
+    DATABASE_URL: str = os.getenv("DATABASE_URL", "postgresql://passport:passport@localhost:5432/passport")
+    AWS_REGION: str = os.getenv("AWS_REGION", "us-east-1")
+    SQS_QUEUE_URL: str = os.getenv("SQS_QUEUE_URL", "")
+    SES_FROM_EMAIL: str = os.getenv("SES_FROM_EMAIL", "noreply@passport.local")
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
+    SECRET_KEY: str = os.getenv("SECRET_KEY", "dev-secret-key")
+    VERSION: str = "0.1.0"
+    ALLOWED_ORIGINS: list = ["http://localhost:5173", "http://localhost:3000"]
 
-class Base(AsyncAttrs, DeclarativeBase):
-    pass
-
-settings = Settings()
-
-engine = create_async_engine(
-    str(settings.sqlalchemy_database_uri),
-    pool_size=5,
-    max_overflow=20,
-    echo=False,
-)
-async_session = async_sessionmaker(bind=engine, expire_on_commit=False)
+config = Settings()

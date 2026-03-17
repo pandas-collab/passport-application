@@ -1,0 +1,25 @@
+service: passport-booking
+provider:
+  name: aws
+  runtime: python3.9
+  region: us-east-1
+  environment:
+    DATABASE_URL: ${env:DATABASE_URL}
+functions:
+  api:
+    handler: backend/main.handler
+    events:
+      - httpApi: "*"
+    timeout: 30
+  email_worker:
+    handler: infra/lambda/worker.handler
+    events:
+      - sqs:
+          arn:
+            Fn::GetAtt: [EmailQueue, Arn]
+resources:
+  Resources:
+    EmailQueue:
+      Type: AWS::SQS::Queue
+      Properties:
+        QueueName: email-queue

@@ -1,7 +1,6 @@
-from typing import AsyncGenerator
-from sqlalchemy.ext.asyncio import AsyncSession
-from backend.core.config import async_session
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+from backend.core.config import config
 
-async def get_session() -> AsyncGenerator[AsyncSession, None]:
-    async with async_session() as session:
-        yield session
+engine = create_engine(config.DATABASE_URL)
+SessionLocal = sessionmaker(bind=engine)
