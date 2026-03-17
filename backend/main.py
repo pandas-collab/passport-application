@@ -1,14 +1,20 @@
 from fastapi import FastAPI
-from backend.api import auth, bookings, slots, health
-from backend.core.app import create_app
+from fastapi.middleware.cors import CORSMiddleware
+import uvicorn
+from backend.core.config import settings
+from backend.api.auth import router as auth_router
 
-app = create_app()
+app = FastAPI(title="Passport Booking API")
 
-app.include_router(auth.router, prefix="/api/auth", tags=["auth"])
-app.include_router(bookings.router, prefix="/api", tags=["bookings"])
-app.include_router(slots.router, prefix="/api", tags=["slots"])
-app.include_router(health.router, prefix="/api", tags=["health"])
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:5173"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+app.include_router(auth_router)
 
 if __name__ == "__main__":
-    import uvicorn
-    uvicorn.run("backend.main:app", host="0.0.0.0", port=8000, reload=True)
+    uvicorn.run(app, host="0.0.0.0", port=8000)

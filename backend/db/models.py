@@ -1,35 +1,44 @@
-from sqlalchemy import Column, Integer, String, Date, Time, Boolean, ForeignKey
+from sqlalchemy import Column, Integer, String, DateTime, Boolean, ForeignKey, Date, Time
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import relationship
+from datetime import datetime
 
 Base = declarative_base()
 
 class User(Base):
     __tablename__ = "users"
+    
     id = Column(Integer, primary_key=True, index=True)
     username = Column(String, unique=True, index=True)
     email = Column(String, unique=True, index=True)
     hashed_password = Column(String)
-
-class Office(Base):
-    __tablename__ = "offices"
-    id = Column(Integer, primary_key=True, index=True)
-    name = Column(String, index=True)
-    address = Column(String)
-    contact = Column(String)
+    is_active = Column(Boolean, default=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    
+    bookings = relationship("Booking", back_populates="user")
 
 class Slot(Base):
     __tablename__ = "slots"
+    
     id = Column(Integer, primary_key=True, index=True)
-    office_id = Column(Integer, ForeignKey("offices.id"))
-    date = Column(Date)
-    start_time = Column(Time)
-    end_time = Column(Time)
+    office_id = Column(Integer, nullable=False)
+    date = Column(Date, nullable=False)
+    start_time = Column(Time, nullable=False)
+    end_time = Column(Time, nullable=False)
     booked = Column(Boolean, default=False)
-    office = relationship("Office")
+    created_at = Column(DateTime, default=datetime.utcnow)
+    
+    bookings = relationship("Booking", back_populates="slot")
 
-class Office(Base):
-    __tablename__ = 'offices'
-    id          = Column(Integer, primary_key=True)
-    name        = Column(String, nullable=False)
-    address     = Column(String, nullable=False)
+class Booking(Base):
+    __tablename__ = "bookings"
+    
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"))
+    slot_id = Column(Integer, ForeignKey("slots.id"))
+    booking_reference = Column(String, unique=True)
+    status = Column(String, default="confirmed")  # confirmed, cancelled, completed
+    created_at = Column(DateTime, default=datetime.utcnow)
+    
+    user = relationship("User", back_populates="bookings")
+    slot = relationship("Slot", back_populates="bookings")

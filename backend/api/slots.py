@@ -1,7 +1,10 @@
-from fastapi import APIRouter, Query
-from typing import List, Optional
+from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy.orm import Session
+from datetime import date
+from typing import List
+from ..db.models import Slot
+from ..db.session import get_session
 from pydantic import BaseModel
-from datetime import date, time
 
 router = APIRouter()
 
@@ -9,14 +12,17 @@ class SlotResponse(BaseModel):
     id: int
     office_id: int
     date: date
-    start_time: time
-    end_time: time
+    start_time: str
+    end_time: str
     booked: bool
 
-@router.get("/slots", response_model=List[SlotResponse])
-async def get_slots(
-    date: date,
-    office_id: Optional[int] = Query(None)
+@router.get("/", response_model=List[SlotResponse])
+async def list_slots(
+    date: date = Query(...),
+    office_id: int = Query(None),
+    db: Session = Depends(get_session)
 ):
-    # Placeholder - return empty array
-    return []
+    query = db.query(Slot).filter(Slot.date == date)
+    if office_id:
+        query = query.filter(Slot.office_id == office_id)
+    return query.filter(Slot.booked == False).all()
