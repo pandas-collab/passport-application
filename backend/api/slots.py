@@ -1,23 +1,28 @@
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Path, Query
 from sqlalchemy.ext.asyncio import AsyncSession
-from datetime import date
-from typing import List, Optional
-from backend.db.session import get_db
+from db.session import get_db
+from typing import List
+import datetime
+from services.slot_service import SlotService
 
-router = APIRouter()
+router = APIRouter(prefix="/api/slots", tags=["slots"])
 
-class SlotResponse(BaseModel):
-    id: int
-    office_id: int
-    date: date
-    start_time: str
-    end_time: str
-    booked: bool
-
-@router.get("/slots", response_model=List[SlotResponse])
+@router.get("/{office_id}/{date}", response_model=List[dict])
 async def get_slots(
-    date: date = Query(...),
-    office_id: Optional[int] = Query(None),
-    db: AsyncSession = Depends(get_db)
+    office_id: int = Path(...),
+    date: datetime.date = Path(...)
 ):
-    return []
+    from db.session import async_session
+    async with async_session() as db:
+        slots = await SlotService.get_slots_by_date(db, office_id, date)
+        return [
+            {
+                "id": s.id,
+                "office_id": s.office_id,
+                "date": s.date,
+                "start_time": s.start_time.isoformat(),
+                "end_time": s.end_time.isoformat(),
+                "booked": s.booked,
+            }
+            for s in slots
+        ]
