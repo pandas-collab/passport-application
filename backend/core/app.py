@@ -23,3 +23,4 @@ app.include_router(health.router, prefix="/api", tags=["health"])
 @app.get("/")
 def root():
     return {"message": "Passport Booking API is running"}
+from backend.api.slots import router as slots_router
