@@ -1,18 +1,26 @@
-version: '3.8'
+version: "3.8"
 services:
-  postgres:
+  db:
     image: postgres:15
     environment:
-      POSTGRES_USER: passport
-      POSTGRES_PASSWORD: passport
-      POSTGRES_DB: passport
+      POSTGRES_USER: user
+      POSTGRES_PASSWORD: pass
+      POSTGRES_DB: passport_booking
     ports:
       - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
-  redis:
-    image: redis:7-alpine
+  
+  api:
+    build: ../backend
     ports:
-      - "6379:6379"
+      - "8000:8000"
+    depends_on:
+      - db
+    environment:
+      DATABASE_URL: "postgresql+asyncpg://user:pass@db/passport_booking"
+    volumes:
+      - ../backend:/app
+
 volumes:
   postgres_data:
