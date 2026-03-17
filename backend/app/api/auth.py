@@ -1,45 +1,67 @@
-from fastapi import APIRouter, Depends, HTTPException, status
-from fastapi.security import OAuth2PasswordRequestForm
-from sqlalchemy.orm import Session
-from datetime import timedelta
-from backend.app.db.session import SessionLocal
-from backend.app import api, schemas
-from backend.app.core.security import (
-    create_access_token,
-    verify_password,
-    ACCESS_TOKEN_EXPIRE_MINUTES
-)
+import os
+import bcrypt
+import jwt
+from datetime import datetime, timedelta, timezone
+from typing import Optional
 
-router = APIRouter()
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
-def get_db():
-    db = SessionLocal()
-    try:
-        yield db
-    finally:
-        db.close()
+from backend.db.session import get_db
+from backend.db.models import User
 
-@router.post("/register", response_model=schemas.user.UserOut)
-def register(user: schemas.user.UserCreate, db: Session = Depends(get_db)):
-    db_user = api.user_crud.get_user_by_email(db, email=user.email)
-    if db_user:
-        raise HTTPException(status_code=400, detail="Email already registered")
-    db_user = api.user_crud.get_user_by_username(db, username=user.username)
-    if db_user:
-        raise HTTPException(status_code=400, detail="Username already taken")
-    return api.user_crud.create_user(db=db, user=user)
+router = APIRouter(prefix="/api", tags=["auth"])
 
-@router.post("/login", response_model=schemas.auth.Token)
-def login(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)):
-    user = api.user_crud.get_user_by_username(db, username=form_data.username)
-    if not user or not verify_password(form_data.password, user.hashed_password):
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Incorrect username or password",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
-    access_token_expires = timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
-    access_token = create_access_token(
-        data={"sub": user.username}, expires_delta=access_token_expires
-    )
-    return {"access_token": access_token, "token_type": "bearer"}
+
+class LoginRequest(BaseModel):
+    email: str
+    password: str
+
+
+class LoginResponse(BaseModel):
+    access_token: str
+    token_type: str
+    id: int
+    username: str
+
+
+@router.post("/login", response_model=LoginResponse)
+async def login(
+    request: LoginRequest,
+    db: AsyncSession = Depends(get_db)
+):
+    """Authenticate user and return JWT token."""
+    
+    # Query user by email
+    stmt = select(User).where(User.email == request.email)
+    result = await db.execute(stmt)
+    user = result.scalar_one_or_none()
+    
+    if not user:
+        raise HTTPException(status_code=400, detail="Invalid credentials")
+    
+    # Verify password
+    if not bcrypt.checkpw(
+        request.password.encode("utf-8"),
+        user.password_hash.encode("utf-8")
+    ):
+        raise HTTPException(status_code=400, detail="Invalid credentials")
+    
+    # Generate JWT token
+    secret = os.getenv("PASSPORT_JWT_SECRET", "dev-secret-change-in-prod")
+    exp = datetime.now(tz=timezone.utc) + timedelta(hours=1)
+    payload = {
+        "sub": user.id,
+        "exp": int(exp.timestamp())
+    }
+    
+    token = jwt.encode(payload, secret, algorithm="HS256")
+    
+    return {
+        "access_token": token,
+        "token_type": "bearer",
+        "id": user.id,
+        "username": user.username
+    }
