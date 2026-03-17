@@ -1,14 +1,15 @@
-import os
-from pydantic import BaseSettings, EmailStr
+from pydantic import BaseSettings, PostgresDsn
 
 class Settings(BaseSettings):
-    DATABASE_URL: str = os.getenv("DATABASE_URL", "postgresql://user:pass@localhost/passportdb")
-    SECRET_KEY: str = os.getenv("SECRET_KEY", "your-secret-key")
-    AWS_ACCESS_KEY_ID: str = os.getenv("AWS_ACCESS_KEY_ID", "")
-    AWS_SECRET_ACCESS_KEY: str = os.getenv("AWS_SECRET_ACCESS_KEY", "")
-    AWS_region: str = os.getenv("AWS_REGION", "us-east-1")
-    
+    database_url: PostgresDsn = "postgresql+asyncpg://postgres:postgres@localhost:5432/passport_booking"
+    secret_key: str = "dev-secret-key-change-in-prod"
+    aws_region: str = "us-east-1"
+    lambda_role_arn: str = ""
+    sqs_queue_url: str = ""
+    ses_from_email: str = ""
+
     class Config:
         env_file = ".env"
 
 settings = Settings()
+def get_settings(): return settings
