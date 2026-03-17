@@ -1,31 +1,29 @@
+from sqlalchemy import Column, Integer, String, DateTime, Boolean, ForeignKey, Date, Time
+from sqlalchemy.orm import declarative_base
 from datetime import datetime
-from sqlalchemy import Date, Time, Boolean, CheckConstraint, Column, Integer, String, ForeignKey, text
-from backend.core.config import Base
+
+Base = declarative_base()
 
 class User(Base):
     __tablename__ = "users"
     
-    id = Column(Integer, primary_key=True)
-    username = Column(String(32), unique=True, nullable=False)
-    email = Column(String(254), unique=True, nullable=False)
-    password_hash = Column(String(60), nullable=False)
-    created_at = Column(
-        text("TIMESTAMPTZ"),
-        server_default=text("NOW()"),
-        nullable=False
-    )
+    id = Column(Integer, primary_key=True, index=True)
+    username = Column(String(50), unique=True, nullable=False, index=True)
+    email = Column(String(255), unique=True, nullable=False, index=True)
+    password_hash = Column(String(255), nullable=False)
+    is_active = Column(Boolean, default=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
 class Slot(Base):
     __tablename__ = "slots"
     
-    id = Column(Integer, primary_key=True)
+    id = Column(Integer, primary_key=True, index=True)
     office_id = Column(Integer, nullable=False)
-    date = Column(Date, nullable=False)
+    date = Column(Date, nullable=False, index=True)
     start_time = Column(Time, nullable=False)
     end_time = Column(Time, nullable=False)
     booked = Column(Boolean, default=False)
-    booked_by = Column(Integer, ForeignKey("users.id"), nullable=True)
-    
-    __table_args__ = (
-        CheckConstraint("start_time < end_time", name="slot_overlap"),
-    )
+    booked_by_user_id = Column(Integer, ForeignKey('users.id'), nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
