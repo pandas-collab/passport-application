@@ -1,0 +1,9 @@
+.footer {
+  height: 48px;
+  background-color: var(--mui-palette-secondary-main);
+  color: var(--mui-palette-secondary-contrast-text);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: auto;
+}

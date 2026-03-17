@@ -1,0 +1,28 @@
+.appBar {
+  background-color: var(--mui-palette-primary-main);
+}
+
+.toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.logo {
+  height: 40px;
+  margin-right: 8px;
+}
+
+.rootTitle {
+  font-weight: 500;
+}
+
+.menuButton {
+  display: none;
+}
+
+@media (max-width: 599px) {
+  .menuButton {
+    display: inline-block;
+  }
+}
