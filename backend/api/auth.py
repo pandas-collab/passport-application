@@ -1,65 +1,67 @@
-from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy.orm import Session
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy.ext.asyncio import AsyncSession
+from passlib.context import CryptContext
 from backend.db.models import User
-from backend.db.session import get_db
-from pydantic import BaseModel, EmailStr
+from backend.core.session import get_session
+from .schemas import RegisterRequest, LoginRequest
+from backend.core.security import create_access_token, verify_password
+import re
 
-router = APIRouter(prefix="/api")
+router = APIRouter(prefix="/api", tags=["auth"])
+pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
-class RegisterRequest(BaseModel):
-    username: str
-    email: EmailStr
-    password: str
 
-class RegisterResponse(BaseModel):
-    id: int
-    username: str
-    email: EmailStr
+def validate_register_payload(username: str, email: str, password: str):
+    if not re.fullmatch(r"[a-zA-Z0-9\-_]{4,32}", username):
+        raise HTTPException(status_code=400, detail="invalid username")
+    if len(password) < 6:
+        raise HTTPException(status_code=400, detail="password too short")
 
-class LoginRequest(BaseModel):
-    identifier: str
-    password: str
 
-class LoginResponse(BaseModel):
-    access_token: str
-    token_type: str
-    id: int
-    username: str
+@router.post("/register")
+async def register_user(
+    payload: RegisterRequest, session: AsyncSession = Depends(get_session)
+):
+    validate_register_payload(payload.username, payload.email, payload.password)
 
-@router.post("/register", response_model=RegisterResponse)
-def register_user(request: RegisterRequest, db: Session = Depends(get_db)):
-    # Check if user exists
-    if db.query(User).filter(User.email == request.email).first():
-        raise HTTPException(status_code=400, detail="Email already registered")
-    
-    if db.query(User).filter(User.username == request.username).first():
-        raise HTTPException(status_code=400, detail="Username already taken")
-    
-    # Create user
+    # Check uniqueness
+    res = await session.execute(
+        User.__table__.select().where(
+            (User.username == payload.username) | (User.email == payload.email)
+        )
+    )
+    if res.first():
+        raise HTTPException(status_code=400, detail="username/email taken")
+
     user = User(
-        username=request.username,
-        email=request.email,
-        hashed_password=request.password  # In real app, hash the password
+        username=payload.username,
+        email=payload.email,
+        password_hash=pwd_context.hash(payload.password),
     )
-    db.add(user)
-    db.commit()
-    db.refresh(user)
-    
-    return RegisterResponse(id=user.id, username=user.username, email=user.email)
+    session.add(user)
+    await session.commit()
+    await session.refresh(user)
+    return {"id": user.id, "username": user.username, "email": user.email}
 
-@router.post("/login", response_model=LoginResponse)
-def login_user(request: LoginRequest, db: Session = Depends(get_db)):
-    user = db.query(User).filter(
-        (User.email == request.identifier) | (User.username == request.identifier)
-    ).first()
-    
-    if not user or user.hashed_password != request.password:  # In real app, verify hash
-        raise HTTPException(status_code=400, detail="Invalid credentials")
-    
-    # In real app, generate JWT token
-    return LoginResponse(
-        access_token="fake-jwt-token",
-        token_type="bearer",
-        id=user.id,
-        username=user.username
+
+@router.post("/login")
+async def login_user(
+    payload: LoginRequest, session: AsyncSession = Depends(get_session)
+):
+    res = await session.execute(
+        User.__table__.select().where(
+            (User.username == payload.identifier) | (User.email == payload.identifier)
+        )
     )
+    user = res.first()
+    if not user or not verify_password(payload.password, user.password_hash):
+        raise HTTPException(status_code=400, detail="invalid credentials")
+
+    token = create_access_token(data={"sub": str(user.id)})
+
+    return {
+        "access_token": token,
+        "token_type": "bearer",
+        "id": user.id,
+        "username": user.username,
+    }
