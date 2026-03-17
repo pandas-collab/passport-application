@@ -1,7 +1,7 @@
 from fastapi import APIRouter
 
-router = APIRouter(prefix="/api", tags=["health"])
+router = APIRouter()
 
 @router.get("/health")
-def health():
+async def health():
     return {"status": "ok"}
