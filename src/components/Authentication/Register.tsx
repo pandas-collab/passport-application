@@ -1,7 +1,5 @@
-import React from 'react';
+import React from 'react'
 
-const Register: React.FC = () => {
-  return <div>Register Component</div>;
-};
-
-export default Register;
+export default function Register() {
+  return <div><h2>Register</h2></div>
+}

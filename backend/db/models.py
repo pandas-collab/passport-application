@@ -37,3 +37,26 @@ class Slot(Base):
     booked_by = Column(Integer, ForeignKey("users.id"), nullable=True)
     
     __table_args__ = (CheckConstraint("start_time < end_time", name="slot_overlap"),)
+
+class PasswordResetToken(Base):
+    __tablename__ = "password_reset_tokens"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    token = Column(String(512), unique=True, nullable=False, index=True)
+    expires_at = Column(DateTime(timezone=True), nullable=False)
+
+    user = relationship("User", backref="password_reset_tokens")
+
+class PasswordResetToken(Base):
+    __tablename__ = "password_reset_tokens"
+    
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    token = Column(String(255), unique=True, nullable=False, index=True)
+    expires_at = Column(DateTime(timezone=True), nullable=False)
+    used = Column(Boolean, default=False)
+    
+    user = relationship("User", back_populates="password_reset_tokens")
+    
+User.password_reset_tokens = relationship("PasswordResetToken", back_populates="user")

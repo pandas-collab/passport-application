@@ -24,3 +24,7 @@ class Settings(BaseSettings):
         return f"postgresql+asyncpg://{self.POSTGRES_USER}:{self.POSTGRES_PASSWORD}@{self.POSTGRES_SERVER}/{self.POSTGRES_DB}"
 
 settings = Settings()
+
+    # Password reset configuration
+    frontend_reset_password_url: str = Field(default="http://localhost:5173/reset-password", env="FRONTEND_RESET_PASSWORD_URL")
+    aws_sqs_queue_password_reset_url: str = Field(default="password-reset-webhook", env="AWS_SQS_QUEUE_PASSWORD_RESET_URL")

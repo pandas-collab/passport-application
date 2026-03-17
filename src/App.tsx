@@ -1,19 +1,14 @@
-import React from 'react';
-import { Route, Routes } from "react-router-dom";
-import LoginPage from "./pages/LoginPage";
-import './styles/index.css';
+import { BrowserRouter, Routes, Route } from 'react-router-dom'
+import Login from './components/Authentication/Login'
+import Register from './components/Authentication/Register'
 
-function App() {
+export default function App() {
   return (
-    <div className="App">
+    <BrowserRouter>
       <Routes>
-        <Route path="/login" element={<LoginPage />} />
+        <Route path="/login" element={<Login />} />
+        <Route path="/register" element={<Register />} />
       </Routes>
-      <header className="App-header">
-        <h1>Passport Booking System</h1>
-      </header>
-    </div>
-  );
+    </BrowserRouter>
+  )
 }
-
-export default App;

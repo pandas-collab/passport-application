@@ -1,7 +1,11 @@
-import React from 'react';
+import React from 'react'
+import { Link } from 'react-router-dom'
 
-const Login: React.FC = () => {
-  return <div>Login Component</div>;
-};
-
-export default Login;
+export default function Login() {
+  return (
+    <div>
+      <h2>Login</h2>
+      <p><Link to="/forgot">Forgot Password?</Link></p>
+    </div>
+  )
+}
