@@ -1,0 +1,48 @@
+service: passport-booking-api
+
+provider:
+  name: aws
+  runtime: python3.11
+  region: us-east-1
+  environment:
+    DATABASE_URL: ${opt:database_url}
+    SECRET_KEY: ${opt:secret_key}
+    AWS_REGION: ${aws:region}
+    AWS_SES_FROM_EMAIL: ${opt:from_email, 'noreply@passport.local'}
+    AWS_SQS_QUEUE_URL: ${opt:sqs_url}
+  iam:
+    role:
+      statements:
+        - Effect: Allow
+          Action:
+            - sqs:SendMessage
+            - sqs:ReceiveMessage
+            - sqs:DeleteMessage
+          Resource: ${opt:sqs_arn}
+        - Effect: Allow
+          Action:
+            - ses:SendEmail
+            - ses:SendTemplatedEmail
+          Resource: "*"
+        - Effect: Allow
+          Action:
+            - logs:CreateLogGroup
+            - logs:CreateLogStream
+            - logs:PutLogEvents
+          Resource: "*"
+
+functions:
+  api:
+    handler: backend.main.handler
+    events:
+      - http:
+          path: /{proxy+}
+          method: ANY
+          cors: true
+
+custom:
+  pythonRequirements:
+    dockerizePip: non-linux
+  
+plugins:
+  - serverless-python-requirements

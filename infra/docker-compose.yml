@@ -1,20 +1,30 @@
-version: '3.9'
+version: '3.8'
+
 services:
-  db:
-    image: postgres:15
-    restart: always
+  postgres:
+    image: postgres:14-alpine
+    container_name: passport_booking_db
     environment:
-      POSTGRES_USER: passport
-      POSTGRES_PASSWORD: passport
-      POSTGRES_DB: passport_dev
+      POSTGRES_USER: booking
+      POSTGRES_PASSWORD: booking
+      POSTGRES_DB: passport_booking
     ports:
       - "5432:5432"
-  api:
-    build: ../backend
     volumes:
-      - ../backend:/workspace/backend
+      - postgres_data:/var/lib/postgresql/data
+  
+  localstack:
+    image: localstack/localstack:latest
+    container_name: localstack
     ports:
-      - "8000:8000"
-    depends_on:
-      - db
-    command: uvicorn main:app --reload --host 0.0.0.0 --port 8000
+      - "4566:4566"
+    environment:
+      - LOCALSTACK_HOSTNAME=localhost
+      - AWS_DEFAULT_REGION=us-east-1
+      - SERVICES=sqs,sns,ses
+    volumes:
+      - localstack_volume:/var/lib/localstack
+
+volumes:
+  postgres_data:
+  localstack_volume:

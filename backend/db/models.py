@@ -1,7 +1,7 @@
-from sqlalchemy import Column, Integer, String, Boolean, Date, Time, DateTime
+from sqlalchemy import Boolean, Column, Integer, String, DateTime, ForeignKey, Date, Time
+from sqlalchemy.orm import relationship
 from sqlalchemy.ext.declarative import declarative_base
-from sqlalchemy.sql import func
-from datetime import datetime
+from datetime import datetime, date, time
 
 Base = declarative_base()
 
@@ -9,12 +9,13 @@ class User(Base):
     __tablename__ = "users"
     
     id = Column(Integer, primary_key=True, index=True)
-    username = Column(String(50), unique=True, index=True)
-    email = Column(String(255), unique=True, index=True)
-    hashed_password = Column(String(255))
-    is_verified = Column(Boolean, default=False)
-    created_at = Column(DateTime, default=func.now())
-    updated_at = Column(DateTime, default=func.now(), onupdate=func.now())
+    username = Column(String, unique=True, index=True)
+    email = Column(String, unique=True, index=True)
+    hashed_password = Column(String)
+    is_active = Column(Boolean, default=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    
+    bookings = relationship("Booking", back_populates="user")
 
 class Slot(Base):
     __tablename__ = "slots"
@@ -25,38 +26,17 @@ class Slot(Base):
     start_time = Column(Time)
     end_time = Column(Time)
     booked = Column(Boolean, default=False)
+    
+    bookings = relationship("Booking", back_populates="slot")
 
-class Slot(Base):
-    __tablename__ = "slots"
+class Booking(Base):
+    __tablename__ = "bookings"
+    
     id = Column(Integer, primary_key=True, index=True)
-    office_id = Column(Integer, nullable=False)
-    date = Column(Date, nullable=False)
-    start_time = Column(Time, nullable=False)
-    end_time = Column(Time, nullable=False)
-    booked = Column(Boolean, default=False)
-    booked_by = Column(Integer, ForeignKey("users.id"), nullable=True)
+    user_id = Column(Integer, ForeignKey("users.id"))
+    slot_id = Column(Integer, ForeignKey("slots.id"))
+    status = Column(String, default="confirmed")
+    created_at = Column(DateTime, default=datetime.utcnow)
     
-    __table_args__ = (CheckConstraint("start_time < end_time", name="slot_overlap"),)
-
-class PasswordResetToken(Base):
-    __tablename__ = "password_reset_tokens"
-
-    id = Column(Integer, primary_key=True, index=True)
-    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
-    token = Column(String(512), unique=True, nullable=False, index=True)
-    expires_at = Column(DateTime(timezone=True), nullable=False)
-
-    user = relationship("User", backref="password_reset_tokens")
-
-class PasswordResetToken(Base):
-    __tablename__ = "password_reset_tokens"
-    
-    id = Column(Integer, primary_key=True)
-    user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
-    token = Column(String(255), unique=True, nullable=False, index=True)
-    expires_at = Column(DateTime(timezone=True), nullable=False)
-    used = Column(Boolean, default=False)
-    
-    user = relationship("User", back_populates="password_reset_tokens")
-    
-User.password_reset_tokens = relationship("PasswordResetToken", back_populates="user")
+    user = relationship("User", back_populates="bookings")
+    slot = relationship("Slot", back_populates="bookings")
