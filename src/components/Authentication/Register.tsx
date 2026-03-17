@@ -1,132 +1,108 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import axios from 'axios';
 
-interface RegisterFormData {
+interface RegisterData {
   username: string;
   email: string;
   password: string;
-  confirmPassword: string;
+}
+
+interface RegisterResponse {
+  id: number;
+  username: string;
+  email: string;
+}
+
+interface ErrorResponse {
+  detail: string;
 }
 
 export const Register: React.FC = () => {
-  const [formData, setFormData] = useState<RegisterFormData>({
+  const [formData, setFormData] = useState<RegisterData>({
     username: '',
     email: '',
-    password: '',
-    confirmPassword: ''
+    password: ''
   });
-  const [errors, setErrors] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
-  const navigate = useNavigate();
-
-  const validateForm = (): string[] => {
-    const errs: string[] = [];
-    if (!formData.username.trim()) errs.push('Username is required');
-    if (!formData.email.trim() || !/\S+@\S+\.\S+/.test(formData.email)) errs.push('Valid email is required');
-    if (!formData.password) errs.push('Password is required');
-    if (formData.password.length < 6) errs.push('Password must be at least 6 characters');
-    if (formData.password !== formData.confirmPassword) errs.push('Passwords do not match');
-    return errs;
-  };
+  const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const errs = validateForm();
-    if (errs.length > 0) {
-      setErrors(errs);
-      return;
-    }
-
     setLoading(true);
-    setErrors([]);
+    setError(null);
     
     try {
-      const response = await fetch('/api/register', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          username: formData.username,
-          email: formData.email,
-          password: formData.password
-        })
-      });
-
-      const data = await response.json();
+      const response = await axios.post<RegisterResponse>(
+        'http://localhost:8000/api/register',
+        formData,
+        { headers: { 'Content-Type': 'application/json' } }
+      );
       
-      if (response.ok) {
-        navigate('/login');
-      } else {
-        setErrors([data.detail || 'Registration failed']);
-      }
-    } catch (error) {
-      setErrors(['Network error, please try again']);
+      localStorage.setItem('user', JSON.stringify(response.data));
+      localStorage.setItem('access_token', response.data.id.toString());
+      setSuccess(true);
+      
+    } catch (err: any) {
+      const errorData = err.response?.data as ErrorResponse;
+      setError(errorData?.detail || 'Registration failed');
     } finally {
       setLoading(false);
     }
   };
 
-  return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-50">
-      <div className="max-w-md w-full space-y-8">
-        <div>
-          <h2 className="mt-6 text-center text-3xl font-extrabold text-gray-900">
-            Create your account
-          </h2>
-        </div>
-        <form className="mt-8 space-y-6" onSubmit={handleSubmit}>
-          {errors.length > 0 && (
-            <div className="rounded-md bg-red-50 p-4">
-              <ul className="text-sm text-red-700">
-                {errors.map((error, idx) => <li key={idx}>{error}</li>)}
-              </ul>
-            </div>
-          )}
-          <div className="space-y-4">
-            <input
-              name="username"
-              type="text"
-              placeholder="Username"
-              className="appearance-none relative block w-full px-3 py-2 border border-gray-300 placeholder-gray-500 text-gray-900 rounded-md focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 focus:z-10 sm:text-sm"
-              value={formData.username}
-              onChange={(e) => setFormData({ ...formData, username: e.target.value })}
-            />
-            <input
-              name="email"
-              type="email"
-              placeholder="Email address"
-              className="appearance-none relative block w-full px-3 py-2 border border-gray-300 placeholder-gray-500 text-gray-900 rounded-md focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 focus:z-10 sm:text-sm"
-              value={formData.email}
-              onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-            />
-            <input
-              name="password"
-              type="password"
-              placeholder="Password"
-              className="appearance-none relative block w-full px-3 py-2 border border-gray-300 placeholder-gray-500 text-gray-900 rounded-md focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 focus:z-10 sm:text-sm"
-              value={formData.password}
-              onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-            />
-            <input
-              name="confirmPassword"
-              type="password"
-              placeholder="Confirm Password"
-              className="appearance-none relative block w-full px-3 py-2 border border-gray-300 placeholder-gray-500 text-gray-900 rounded-md focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 focus:z-10 sm:text-sm"
-              value={formData.confirmPassword}
-              onChange={(e) => setFormData({ ...formData, confirmPassword: e.target.value })}
-            />
-          </div>
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setFormData(prev => ({ ...prev, [e.target.name]: e.target.value }));
+  };
 
-          <div>
-            <button
-              type="submit"
-              disabled={loading}
-              className="group relative w-full flex justify-center py-2 px-4 border border-transparent text-sm font-medium rounded-md text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 disabled:opacity-50"
-            >
-              {loading ? 'Creating account...' : 'Create account'}
-            </button>
-          </div>
-        </form>
-      </div>
+  return (
+    <div className="max-w-md mx-auto mt-8">
+      <h2 className="text-2xl font-bold mb-4">Register</h2>
+      {error && <div className="text-red-600 mb-4">{error}</div>}
+      {success && <div className="text-green-600 mb-4">Registration successful!</div>}
+      
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <div>
+          <label className="block mb-1">Username</label>
+          <input
+            type="text"
+            name="username"
+            value={formData.username}
+            onChange={handleChange}
+            required
+            className="w-full px-3 py-2 border rounded"
+          />
+        </div>
+        <div>
+          <label className="block mb-1">Email</label>
+          <input
+            type="email"
+            name="email"
+            value={formData.email}
+            onChange={handleChange}
+            required
+            className="w-full px-3 py-2 border rounded"
+          />
+        </div>
+        <div>
+          <label className="block mb-1">Password</label>
+          <input
+            type="password"
+            name="password"
+            value={formData.password}
+            onChange={handleChange}
+            required
+            className="w-full px-3 py-2 border rounded"
+          />
+        </div>
+        <button
+          type="submit"
+          disabled={loading}
+          className="w-full bg-blue-600 text-white py-2 rounded disabled:opacity-50"
+        >
+          {loading ? 'Registering...' : 'Register'}
+        </button>
+      </form>
     </div>
   );
 };

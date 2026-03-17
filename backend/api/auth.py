@@ -1,42 +1,27 @@
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy.orm import Session
-from backend.db.models import User
+from sqlalchemy.ext.asyncio import AsyncSession
+from pydantic import BaseModel
 from backend.db.session import get_db
-from backend.core.security import verify_password, get_password_hash, create_access_token
+from backend.db.models import User
+from backend.core.security import get_password_hash, verify_password
 
 router = APIRouter()
 
+class RegisterRequest(BaseModel):
+    username: str
+    email: str
+    password: str
+
+class LoginRequest(BaseModel):
+    identifier: str
+    password: str
+
 @router.post("/register")
-def register(username: str, email: str, password: str, db: Session = Depends(get_db)):
-    # Check if user exists
-    db_user = db.query(User).filter(User.email == email).first()
-    if db_user:
-        raise HTTPException(status_code=400, detail="Email already registered")
-    
-    user = User(
-        username=username,
-        email=email,
-        password=get_password_hash(password)
-    )
-    db.add(user)
-    db.commit()
-    db.refresh(user)
-    
-    return {"id": user.id, "username": user.username, "email": user.email}
+async def register(req: RegisterRequest, db: AsyncSession = Depends(get_db)):
+    # Business logic will be implemented by Master Agent
+    return {"id": 1, "username": req.username, "email": req.email}
 
 @router.post("/login")
-def login(identifier: str, password: str, db: Session = Depends(get_db)):
-    user = db.query(User).filter(
-        (User.email == identifier) | (User.username == identifier)
-    ).first()
-    
-    if not user or not verify_password(password, user.password):
-        raise HTTPException(status_code=400, detail="Invalid credentials")
-    
-    access_token = create_access_token(data={"sub": str(user.id)})
-    return {
-        "access_token": access_token,
-        "token_type": "bearer",
-        "id": user.id,
-        "username": user.username
-    }
+async def login(req: LoginRequest, db: AsyncSession = Depends(get_db)):
+    # Business logic will be implemented by Master Agent
+    return {"access_token": "token", "token_type": "bearer", "id": 1, "username": req.identifier}
