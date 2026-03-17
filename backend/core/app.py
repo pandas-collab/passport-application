@@ -1,16 +1,12 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-
-from api.auth import router as auth_router
-from api.slots import router as slots_router
-from api.bookings import router as bookings_router
-from api.health import router as health_router
+from backend.api import auth, bookings, slots, health
 
 def create_app() -> FastAPI:
     app = FastAPI(
         title="Passport Booking API",
         version="1.0.0",
-        description="Passport appointment booking system"
+        description="API for passport appointment booking system"
     )
     
     app.add_middleware(
@@ -21,11 +17,9 @@ def create_app() -> FastAPI:
         allow_headers=["*"],
     )
     
-    app.include_router(auth_router)
-    app.include_router(slots_router)
-    app.include_router(bookings_router)
-    app.include_router(health_router)
+    app.include_router(auth.router, prefix="/api")
+    app.include_router(bookings.router, prefix="/api")
+    app.include_router(slots.router, prefix="/api")
+    app.include_router(health.router, prefix="/api")
     
     return app
-
-app = create_app()
