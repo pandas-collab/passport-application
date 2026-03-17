@@ -1,49 +1,52 @@
+from typing import Optional
+from fastapi import APIRouter, Query, HTTPException, status
+from pydantic import BaseModel
+from sqlalchemy import select, CheckConstraint
+from sqlalchemy.exc import SQLAlchemyError
 from datetime import date
-from typing import List, Optional
-from fastapi import APIRouter, Depends, Query, HTTPException
-from sqlalchemy.ext.asyncio import AsyncSession
+
+from backend.db.session import async_session
 from backend.db.models import Slot
-from backend.core.session import get_session
-from .schemas import SlotResponse
 
-router = APIRouter(prefix="/api", tags=["slots"])
+router = APIRouter(prefix="/api")
 
 
-def pagination(skip: int = 0, limit: int = Query(default=20, ge=1, le=100)):
-    return {"skip": (skip - 1) * limit if skip > 0 else 0, "limit": limit}
+class SlotOut(BaseModel):
+    id: int
+    office_id: int
+    date: date
+    start_time: str
+    end_time: str
+    booked: bool
+
+    class Config:
+        orm_mode = True
 
 
-@router.get("/slots", response_model=List[SlotResponse])
-async def list_slots(
-    date_filter: date = Query(..., alias="date"),
-    office_id: Optional[int] = Query(None, alias="office_id"),
-    page: int = Query(1, ge=1),
-    size: int = Query(20, ge=1, le=100),
-    session: AsyncSession = Depends(get_session),
+@router.get("/slots", response_model=list[SlotOut])
+async def get_slots(
+    date: date = Query(..., description="YYYY-MM-DD"),
+    office_id: Optional[int] = Query(None),
 ):
-    stmt = Slot.__table__.select().where(Slot.date == date_filter)
-    if office_id is not None:
-        stmt = stmt.where(Slot.office_id == office_id)
+    """
+    Return list of slots for the specified date and optional office_id.
+    """
+    async with async_session() as session:
+        stmt = select(Slot).where(Slot.date == date)
+        if office_id is not None:
+            stmt = stmt.where(Slot.office_id == office_id)
 
-    total = await session.execute(stmt.with_only_columns(Slot.id))
-    total_count = len(total.all())
+        res = await session.execute(stmt)
+        rows = res.scalars().all()
 
-    offset = (page - 1) * size
-    stmt = stmt.offset(offset).limit(size)
-    res = await session.execute(stmt)
-
-    slots = []
-    for row in res:
-        obj = dict(row._mapping)
-        slots.append(
-            SlotResponse(
-                id=obj["id"],
-                office_id=obj["office_id"],
-                date=obj["date"],
-                start_time=obj["start_time"],
-                end_time=obj["end_time"],
-                booked=obj["booked"],
-            )
+    return [
+        SlotOut(
+            id=row.id,
+            office_id=row.office_id,
+            date=row.date,
+            start_time=row.start_time.isoformat()[:8],  # HH:MM:SS
+            end_time=row.end_time.isoformat()[:8],
+            booked=row.booked,
         )
-
-    return slots
+        for row in rows
+    ]
