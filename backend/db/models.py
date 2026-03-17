@@ -27,3 +27,9 @@ class Slot(Base):
     end_time = Column(Time)
     booked = Column(Boolean, default=False)
     office = relationship("Office")
+
+class Office(Base):
+    __tablename__ = 'offices'
+    id          = Column(Integer, primary_key=True)
+    name        = Column(String, nullable=False)
+    address     = Column(String, nullable=False)
