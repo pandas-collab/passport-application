@@ -1,12 +1,26 @@
-from fastapi import Request
-from fastapi.responses import JSONResponse
+from fastapi import Request, HTTPException
+from starlette.middleware.base import BaseHTTPMiddleware
+import time
+import logging
 
-async def error_handler(request: Request, call_next):
-    try:
+class AuthMiddleware(BaseHTTPMiddleware):
+    async def dispatch(self, request: Request, call_next):
+        # Placeholder auth middleware
         response = await call_next(request)
         return response
-    except Exception as e:
-        return JSONResponse(
-            status_code=500,
-            content={"detail": "Internal server error"}
-        )
+
+class RequestLoggerMiddleware(BaseHTTPMiddleware):
+    async def dispatch(self, request: Request, call_next):
+        start_time = time.time()
+        response = await call_next(request)
+        process_time = time.time() - start_time
+        logger = logging.getLogger("uvicorn")
+        logger.info(f"{request.method} {request.url} - {response.status_code} - {process_time:.4f}s")
+        return response
+
+class ErrorHandlerMiddleware(BaseHTTPMiddleware):
+    async def dispatch(self, request: Request, call_next):
+        try:
+            return await call_next(request)
+        except Exception as exc:
+            raise HTTPException(status_code=500, detail=str(exc))

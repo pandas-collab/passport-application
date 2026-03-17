@@ -1,12 +1,31 @@
 from fastapi import FastAPI
-from ..api import auth, slots, bookings, health
+from fastapi.middleware.cors import CORSMiddleware
+from backend.core.config import settings
+from backend.core.middleware import (
+    AuthMiddleware,
+    RequestLoggerMiddleware,
+    ErrorHandlerMiddleware
+)
 
 def create_app() -> FastAPI:
-    app = FastAPI(title="Passport Booking API", version="1.0.0")
+    app = FastAPI(
+        title="Passport Booking API",
+        version="1.0.0",
+        openapi_url="/openapi.json"
+    )
     
-    app.include_router(auth.router)
-    app.include_router(slots.router)
-    app.include_router(bookings.router)
-    app.include_router(health.router)
+    # CORS middleware
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=["http://localhost:5173"],
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+    
+    # Custom middleware stack
+    app.add_middleware(RequestLoggerMiddleware)
+    app.add_middleware(AuthMiddleware)
+    app.add_middleware(ErrorHandlerMiddleware)
     
     return app
