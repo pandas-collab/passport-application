@@ -1,62 +1,75 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
-from jose import JWTError, jwt
+from pydantic import BaseModel, EmailStr
 from passlib.context import CryptContext
+from jose import JWTError, jwt
 from datetime import datetime, timedelta
-from pydantic import BaseModel
 import uuid
-from ..db.models import User
-from ..db.session import get_session
 
-SECRET_KEY = "your-secret-key-change-in-production"
-ALGORITHM = "HS256"
-ACCESS_TOKEN_EXPIRE_MINUTES = 30
-
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
-oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/login")
+from db.session import get_db
+from db.models import User, PasswordResetToken
 
 router = APIRouter()
 
-class Token(BaseModel):
-    access_token: str
-    token_type: str
+# Password reset request schema
+class PasswordResetRequest(BaseModel):
+    email: EmailStr
 
-class UserCreate(BaseModel):
-    username: str
-    email: str
-    password: str
+# Password reset schema
+class PasswordReset(BaseModel):
+    token: str
+    new_password: str
 
-class UserResponse(BaseModel):
-    id: int
-    username: str
-    email: str
+pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
-@router.post("/register", response_model=UserResponse)
-async def register(user: UserCreate, db: Session = Depends(get_session)):
-    db_user = db.query(User).filter(User.email == user.email).first()
-    if db_user:
-        raise HTTPException(status_code=400, detail="Email already registered")
+@router.post("/forgot-password")
+async def forgot_password(request: PasswordResetRequest, db: Session = Depends(get_db)):
+    email = request.email
+    user = db.query(User).filter(User.email == email).first()
+    if not user:
+        return {"message": "If email exists, reset link has been sent"}  # Obfuscate existence
     
-    hashed_password = pwd_context.hash(user.password)
-    db_user = User(username=user.username, email=user.email, hashed_password=hashed_password)
-    db.add(db_user)
+    # Generate reset token
+    reset_token = str(uuid.uuid4())
+    token_expiry = datetime.utcnow() + timedelta(hours=1)
+    
+    # Store token
+    token_record = PasswordResetToken(
+        token=reset_token,
+        user_id=user.id,
+        expires_at=token_expiry
+    )
+    db.add(token_record)
     db.commit()
-    db.refresh(db_user)
-    return db_user
-
-@router.post("/login", response_model=Token)
-async def login(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_session)):
-    user = db.query(User).filter(User.username == form_data.username).first()
-    if not user or not pwd_context.verify(form_data.password, user.hashed_password):
-        raise HTTPException(status_code=400, detail="Incorrect username or password")
     
-    access_token = create_access_token(data={"sub": user.username})
-    return {"access_token": access_token, "token_type": "bearer"}
+    # In production, send email with token via SQS/SNS
+    print(f"RESET TOKEN for {email}: {reset_token}")
+    
+    return {"message": "If email exists, reset link has been sent"}
 
-def create_access_token(data: dict):
-    to_encode = data.copy()
-    expire = datetime.utcnow() + timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
-    to_encode.update({"exp": expire})
-    encoded_jwt = jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
-    return encoded_jwt
+@router.post("/reset-password")
+async def reset_password(request: PasswordReset, db: Session = Depends(get_db)):
+    token_record = db.query(PasswordResetToken).filter(
+        PasswordResetToken.token == request.token,
+        PasswordResetToken.used == False,
+        PasswordResetToken.expires_at > datetime.utcnow()
+    ).first()
+    
+    if not token_record:
+        raise HTTPException(status_code=400, detail="Invalid or expired token")
+    
+    user = db.query(User).filter(User.id == token_record.user_id).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    
+    # Update password
+    user.hashed_password = pwd_context.hash(request.new_password)
+    token_record.used = True
+    db.commit()
+    
+    return {"message": "Password reset successful"}
+
+@router.post("/logout")
+async def logout():
+    return {"message": "Logged out successfully"}

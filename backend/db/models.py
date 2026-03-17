@@ -42,3 +42,18 @@ class Booking(Base):
     
     user = relationship("User", back_populates="bookings")
     slot = relationship("Slot", back_populates="bookings")
+
+class PasswordResetToken(Base):
+    __tablename__ = "password_reset_tokens"
+    
+    id = Column(Integer, primary_key=True, index=True)
+    token = Column(String, unique=True, index=True, nullable=False)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    expires_at = Column(DateTime, nullable=False)
+    used = Column(Boolean, default=False)
+    
+    user = relationship("User", back_populates="password_reset_tokens")
+
+# Add to User model
+User.password_reset_tokens = relationship("PasswordResetToken", back_populates="user")
