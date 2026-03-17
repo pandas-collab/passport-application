@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException
+import bcrypt
 from sqlalchemy.orm import Session
 from backend.db.session import get_db
 from backend.db.models import User
