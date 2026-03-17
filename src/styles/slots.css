@@ -1,0 +1,59 @@
+.slots-container {
+  max-width: 800px;
+  margin: 0 auto;
+  padding: 2rem;
+}
+
+.slots-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin-top: 2rem;
+}
+
+.slot-card {
+  border: 1px solid #ccc;
+  padding: 1rem;
+  border-radius: 8px;
+  cursor: pointer;
+  min-width: 150px;
+  transition: all 0.3s ease;
+}
+
+.slot-card:hover {
+  background-color: #f5f5f5;
+}
+
+.slot-card.booked {
+  background-color: #ffe6e6;
+  cursor: not-allowed;
+}
+
+.booked-label {
+  color: #cc0000;
+  font-size: 0.8rem;
+}
+
+.error {
+  color: red;
+  margin-top: 1rem;
+}
+
+.booking-dialog-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.booking-dialog {
+  background: white;
+  padding: 2rem;
+  border-radius: 8px;
+  min-width: 300px;
+}
