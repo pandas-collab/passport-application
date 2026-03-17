@@ -1,80 +1,44 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from __future__ import annotations
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel
+from sqlalchemy.future import select
 from sqlalchemy.ext.asyncio import AsyncSession
-from pydantic import BaseModel, EmailStr
+
+from backend.core.security import hash_password, verify_password, create_token
 from backend.db.models import User
-from backend.db.session import get_db
-from backend.core.security import get_password_hash, create_access_token
-import boto3
-from datetime import timedelta
+from backend.db.session import async_session
 
-router = APIRouter()
+router = APIRouter(prefix="/api", tags=["auth"])
 
-class RegisterRequest(BaseModel):
-    username: str
-    email: EmailStr
+
+class LoginRequest(BaseModel):
+    identifier: str
     password: str
 
-class RegisterResponse(BaseModel):
+
+class LoginResponse(BaseModel):
+    access_token: str
+    token_type: str
     id: int
     username: str
-    email: str
 
-@router.post("/register", response_model=RegisterResponse)
-async def register(request: RegisterRequest, db: AsyncSession = Depends(get_db)):
-    # Check if user exists
-    from sqlalchemy import select
-    existing_user = await db.execute(
-        select(User).where(User.email == request.email)
+
+@router.post("/login", response_model=LoginResponse)
+async def login(payload: LoginRequest, session: AsyncSession = Depends(lambda: async_session)):
+    stmt = select(User).where(
+        (User.email == payload.identifier) | (User.username == payload.identifier)
     )
-    if existing_user.scalar_one_or_none():
-        raise HTTPException(
-            status_code=400,
-            detail="Email already registered"
-        )
-    
-    # Check username uniqueness
-    existing_username = await db.execute(
-        select(User).where(User.username == request.username)
-    )
-    if existing_username.scalar_one_or_none():
-        raise HTTPException(
-            status_code=400,
-            detail="Username already taken"
-        )
-    
-    # Create user
-    hashed_password = get_password_hash(request.password)
-    user = User(
-        username=request.username,
-        email=request.email,
-        hashed_password=hashed_password,
-        is_verified=False
-    )
-    
-    db.add(user)
-    await db.commit()
-    await db.refresh(user)
-    
-    # Send verification email
-    try:
-        client = boto3.client('ses', region_name='us-east-1')
-        client.send_email(
-            Source='noreply@passport-booking.com',
-            Destination={'ToAddresses': [request.email]},
-            Message={
-                'Subject': {'Data': 'Verify your passport booking account'},
-                'Body': {
-                    'Text': {
-                        'Data': f'Your account has been created. Please verify your email to continue.'
-                    }
-                }
-            }
-        )
-    except Exception as e:
-        print(f"Error sending email: {e}")
-    
-    return RegisterResponse(
+    res = await session.execute(stmt)
+    user = res.scalar_one_or_none()
+
+    if not user or not verify_password(payload.password, user.password_hash):
+        raise HTTPException(status_code=400, detail="Invalid credentials")
+
+    token = create_token(user_id=user.id)
+    return LoginResponse(
+        access_token=token,
+        token_type="bearer",
         id=user.id,
         username=user.username,
-        email=user.email
     )
