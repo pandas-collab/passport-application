@@ -1,23 +1,36 @@
-from datetime import datetime, timedelta
-from typing import Any, Union
+from datetime import datetime, timezone, timedelta
+from typing import Any, Dict
 from jose import jwt
-from passlib.context import CryptContext
-from .config import settings
+from passlib.hash import bcrypt
+from .config import get_settings
 
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+settings = get_settings()
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
-    return pwd_context.verify(plain_password, hashed_password)
+    return bcrypt.verify(plain_password, hashed_password)
 
-def get_password_hash(password: str) -> str:
-    return pwd_context.hash(password)
+def hash_password(password: str) -> str:
+    return bcrypt.hash(password, rounds=settings.bcrypt_rounds)
 
-def create_access_token(subject: Union[str, Any], expires_delta: timedelta = None):
-    if expires_delta:
-        expire = datetime.utcnow() + expires_delta
-    else:
-        expire = datetime.utcnow() + timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
-    
-    to_encode = {"exp": expire, "sub": str(subject)}
-    encoded_jwt = jwt.encode(to_encode, settings.SECRET_KEY, algorithm=settings.ALGORITHM)
-    return encoded_jwt
+def create_access_token(user_id: int) -> str:
+    now = datetime.now(timezone.utc)
+    to_encode = {
+        "sub": user_id,
+        "exp": now + timedelta(seconds=settings.jwt_expiry_seconds),
+        "iat": int(now.timestamp())
+    }
+    return jwt.encode(
+        to_encode,
+        settings.jwt_secret.get_secret_value(),
+        algorithm=settings.jwt_algorithm
+    )
+
+def decode_access_token(token: str) -> Dict[str, Any]:
+    try:
+        return jwt.decode(
+            token,
+            settings.jwt_secret.get_secret_value(),
+            algorithms=[settings.jwt_algorithm]
+        )
+    except Exception:
+        return {}

@@ -1,13 +1,24 @@
-import os
-from typing import Optional
-from pydantic import BaseSettings
+from functools import lru_cache
+from pydantic import BaseSettings, PostgresDsn, SecretStr
 
 class Settings(BaseSettings):
-    DATABASE_URL: str = "postgresql+asyncpg://postgres:postgres@localhost:5432/passport_booking"
-    SECRET_KEY: str = "your-secret-key-here"
-    ENVIRONMENT: str = "development"
+    jwt_secret: SecretStr = SecretStr("dev-change-me-please")
+    jwt_algorithm: str = "HS256"
+    jwt_expiry_seconds: int = 86400
+    bcrypt_rounds: int = 12
+    
+    database_url: PostgresDsn = PostgresDsn.build(
+        scheme="postgresql+asyncpg",
+        user="postgres",
+        password="postgres",
+        host="localhost",
+        port=5432,
+        path="/passport",
+    )
     
     class Config:
         env_file = ".env"
 
-settings = Settings()
+@lru_cache()
+def get_settings() -> Settings:
+    return Settings()
