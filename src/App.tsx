@@ -1,10 +1,12 @@
 import React from 'react';
-import './styles/index.css';
+import Authentication from './components/Authentication/Register';
+import Header from './components/Header';
 
 function App() {
   return (
-    <div>
-      <h1>Passport Booking System</h1>
+    <div className="App">
+      <Header />
+      <Authentication />
     </div>
   );
 }
